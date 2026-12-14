@@ -21,7 +21,7 @@
 #include "vfs.h"
 
 /* Incluir limine protocol para la request de modulos */
-#include "../limine/limine.h"
+#include "limine.h"
 
 /* ── Limine module request ──────────────────────────────────────── */
 
@@ -44,6 +44,7 @@ static struct ramdisk rd = {
 static int64_t ramdisk_vfs_read(struct vnode *vn, void *buf, uint64_t count) {
     (void)vn;
     if (!rd.loaded) return -EIO;
+    if (!buf) return -EINVAL;
     if (count > rd.size) count = rd.size;
     memcpy(buf, rd.base, count);
     return (int64_t)count;
@@ -115,7 +116,7 @@ int64_t ramdisk_read(uint64_t offset, void *buf, uint64_t count) {
     if (!rd.loaded) return -EIO;
     if (!buf) return -EINVAL;
     if (offset >= rd.size) return 0;
-    if (offset + count > rd.size) {
+    if (count > rd.size - offset) {
         count = rd.size - offset;
     }
     memcpy(buf, (uint8_t *)rd.base + offset, count);

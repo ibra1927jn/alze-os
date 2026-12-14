@@ -20,14 +20,14 @@
 
 #include "kprintf.h"
 #include "uart.h"
+#include "console.h"
+#include "klog.h"
+#include "pic.h"      /* pit_get_ticks() for rate limiter */
 #include <stdarg.h>
 #include <stdint.h>
 #include <stdbool.h>
 
 /* ── Internal helpers ─────────────────────────────────────────── */
-
-#include "console.h"
-#include "klog.h"
 
 static void kprint_char(char c) {
     if (c == '\n') {
@@ -94,7 +94,8 @@ static void kprint_signed(int64_t val, int width, char pad) {
     if (val < 0) {
         kprint_char('-');
         if (width > 0) width--;
-        kprint_unsigned((uint64_t)(-val), 10, width, pad, false);
+        /* Cast to unsigned before negating to avoid UB on INT64_MIN */
+        kprint_unsigned(-(uint64_t)val, 10, width, pad, false);
     } else {
         kprint_unsigned((uint64_t)val, 10, width, pad, false);
     }
@@ -247,7 +248,8 @@ static void snprint_signed(struct snprintf_ctx *ctx, int64_t val,
     if (val < 0) {
         snprint_char(ctx, '-');
         if (width > 0) width--;
-        snprint_unsigned(ctx, (uint64_t)(-val), 10, width, pad, false);
+        /* Cast to unsigned before negating to avoid UB on INT64_MIN */
+        snprint_unsigned(ctx, -(uint64_t)val, 10, width, pad, false);
     } else {
         snprint_unsigned(ctx, (uint64_t)val, 10, width, pad, false);
     }
@@ -321,8 +323,6 @@ int ksnprintf(char *buf, size_t size, const char *fmt, ...) {
 }
 
 /* ── Rate limiter (Linux printk_ratelimit pattern) ───────────── */
-
-#include "pic.h"  /* pit_get_ticks() */
 
 int kprintf_rl_allow(struct kprintf_ratelimit *rl) {
     uint64_t now = pit_get_ticks();

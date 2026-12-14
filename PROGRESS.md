@@ -1,6 +1,70 @@
 # PROGRESS.md — Estado del proyecto
 
 ## En curso
+- [2026-03-29] | Heartbeat maintenance: continued dead code removal + magic number cleanup | 100%
+
+## Sesion 2026-03-29 (heartbeat pass 8)
+- refactor(lapic): remove write-only lapic_timer_freq variable (dead code) | 6726f47
+- refactor(kmalloc,xhci): remove unused SLAB_MAX_SIZE, POISON_PATTERN, 5 xHCI register defines | 6794e56
+- refactor(cpuid): define named constants for CPUID feature bits and field masks | d3570a6
+- refactor(pci): define PCI_MAX_BUS/DEVICE/FUNCTION constants for scan loops | ca672c2
+- refactor(pic): define PIT_MAX_COUNT constant instead of magic 65535 | f4f0801
+- refactor(ktimer): define TIMER_TICK_MS constant instead of magic 10 | 7154988
+- refactor(idt): define named constants for page fault vector and error code bits | 94e205c
+- refactor(panic): define RFLAGS bit constants for register dump decoding | b7532b2
+- Build: clean (unchanged), Tests: 29/29 passing (unchanged)
+
+## Sesion 2026-03-29 (heartbeat pass 7)
+- refactor(pic): replace magic numbers with named constants for ICW3/masks/PIT commands | 0c0f4da
+- refactor(idt): define IDT_GATE_KERNEL_INTR constant for 0x8E gate attribute | e931f1d
+- refactor(lapic): replace magic numbers with named constants for MSR/ports/bit fields | 1253220
+- refactor(vmm): define MSR_EFER and EFER_NXE_BIT constants for NX enable | 4a8d368
+- refactor(xhci): replace magic numbers with named constants for BAR/PCI command bits | 7a8e8f7
+- refactor(pci): define PCI_HEADER_MULTIFUNC constant for multi-function bit check | 3d00d49
+- refactor(watchdog): remove write-only watchdog_warnings counter (dead code) | b9e42cf
+- Build: clean (unchanged), Tests: 29/29 passing (unchanged)
+
+## Sesion 2026-03-29 (heartbeat pass 6)
+- fix(lapic): use 64-bit arithmetic to prevent overflow in timer calibration | 93283ff
+- refactor(ext2): replace magic numbers 1024/128 with EXT2_BASE_BLOCK_SIZE/EXT2_REV0_INODE_SIZE | 2991263
+- refactor(gdt): define named constants for temporary TSS stack sizes | 6985b63
+- Build: clean (unchanged), Tests: 29/29 passing (unchanged)
+
+## Sesion 2026-03-29 (heartbeat pass 5)
+- refactor(console): move mid-file #include "font8x16.h" to top include block | fe25742
+- refactor(kernel): remove unused #include headers in main.c and xhci.c | f693651
+- fix(console): use exact COL_BG color when clearing scrolled line | e6d0e3b
+- fix(kprintf): avoid signed integer overflow UB when printing INT64_MIN | 9cd6c68
+- fix(ext2): validate s_log_block_size to prevent shift overflow | e4815af
+- Build: clean (unchanged), Tests: 29/29 passing (unchanged)
+
+## Sesion 2026-03-29 (heartbeat pass 4)
+- refactor(kernel): move mid-file #includes to top in kprintf.c, main.c, tests.c | 284539d
+- fix(ext2): remove redundant superblock size check in ext2_init | 26b49ea
+- Build: clean (unchanged), Tests: 29/29 passing (unchanged)
+
+## Sesion 2026-03-29 (heartbeat pass 3)
+- fix(sched): add missing panic.h include — KASSERT was undeclared, breaking build | db3bc1c
+- refactor(kernel): normalize limine.h include paths in pmm.c, ramdisk.c, main.c | ce1d9eb
+- Build: clean (was 1 error), Tests: 29/29 passing (unchanged)
+
+## Sesion 2026-03-29 (heartbeat pass 2)
+- fix(pmm): move irq_flags inside #ifndef guard to fix -Wunused-variable | 2670721
+- fix(test): guard PMM_USERSPACE_TEST define to fix -Wmacro-redefined | 2670721
+- fix(ramdisk): prevent integer overflow in bounds check (offset+count wrap) | 2580b15
+- fix(ext2): prevent integer overflow in read bounds check | 2580b15
+- fix(msgqueue): add NULL validation to mq_send, mq_recv, mq_trysend, mq_tryrecv | b05e8d9
+- fix(ramdisk): add NULL buf check in ramdisk_vfs_read | 42b11f7
+- fix(vfs): add NULL name check in vfs_register_device | 42b11f7
+- Tests: 29/29 passing (was 29/29), 0 warnings (was 2)
+
+## Sesion 2026-03-29 (heartbeat pass 2)
+- security(repo): add .gitignore for build artifacts, editor files, and secrets | 113fe45
+- refactor(pic): remove unused mask1/mask2 variables in pic_init (dead code) | 9d21178
+- refactor(idt): move mid-file #includes to standard include block at top | 7f7bd8a
+- Tests: 29/29 passing (unchanged)
+
+## Completado (anterior)
 - [2026-03-28] | Quality/hardening pass: sched.c, vmm.c, kmalloc.c, string.c, main.c (12 fixes) | 100%
 
 ## Completado

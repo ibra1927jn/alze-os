@@ -16,7 +16,6 @@
 #include "log.h"
 #include "memory.h"
 #include "string.h"
-#include "spinlock.h"
 #include "pmm.h"
 #include "kmalloc.h"
 #include "vmm.h"
@@ -24,7 +23,6 @@
 #include "console.h"
 #include "cpuid.h"
 #include "sched.h"
-#include "task.h"
 #include "vfs.h"
 #include "vma.h"
 #include "mempressure.h"
@@ -32,12 +30,15 @@
 #include "tlb_shootdown.h"
 #include "lapic.h"
 #include "ramdisk.h"
-#include "ext2.h"
 #include "pci.h"
 #include "xhci.h"
+#include "selftest.h"
+#include "pic.h"
+#include "percpu.h"
+#include "cpuidle.h"
 
 /* Limine protocol */
-#include "../limine/limine.h"
+#include "limine.h"
 
 /* SSP init (defined in ssp.c) */
 extern void ssp_init(void);
@@ -90,11 +91,6 @@ static const char *memmap_type_str(uint64_t type) {
         default:                                   return "Unknown";
     }
 }
-
-#include "selftest.h"
-#include "pic.h"
-#include "percpu.h"
-#include "cpuidle.h"
 
 /* Tests are in kernel/tests.c */
 extern void register_selftests(void);
