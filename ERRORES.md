@@ -6,6 +6,7 @@
 ---
 
 ## Recorded errors
+- [2026-04-23] | kernel/sched.c | KASSERT(init_task != 0) in sched_init broke the build with -Werror=implicit-function-declaration because #include "panic.h" was missing | Added #include "panic.h" to the include block
 - [2026-03-28] | kernel/sched.c | bsfq has undefined result when input == 0; bitmap_find_first could return garbage if prio_bitmap was 0 and bitmap_dequeue would access an invalid index | Added check bm == 0 → return -1 in bitmap_find_first, and guard p < 0 in bitmap_dequeue
 - [2026-03-28] | kernel/pmm.h | The _reserved field of struct page was used informally as a ref counter for COW, without API or protection | Replaced _reserved with ref_count (uint32_t) with formal API: pmm_ref_inc/pmm_ref_dec/pmm_ref_get, protected by spinlock
 - [2026-03-28] | kernel/vmm.c | vmm_flush_tlb only invalidated the local TLB; on SMP other CPUs would keep stale entries causing memory corruption | Implemented TLB shootdown infrastructure via IPI (vector 0xFE), wired to vmm_flush_tlb. Safe no-op on single-core until LAPIC is available

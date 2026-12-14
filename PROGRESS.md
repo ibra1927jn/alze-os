@@ -1,6 +1,7 @@
 # PROGRESS.md — Project Status
 
 ## In progress
+- [2026-04-23] | Fix build error in sched.c (KASSERT without panic.h include, -Werror implicit-function-declaration) | Commit c775a61 | 100%
 - [2026-04-06] | Heartbeat maintenance: pass 23 cleanup & deduplication | 100%
 
 ## Session 2026-04-06 (heartbeat pass 23)
