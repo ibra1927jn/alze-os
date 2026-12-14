@@ -17,9 +17,15 @@
 
 /* ── Stress test ─────────────────────────────────────────────── */
 
-#define STRESS_THREADS   10
-#define STRESS_ITERS     10000
-#define STRESS_EXPECTED  (STRESS_THREADS * STRESS_ITERS)
+/* Timer accuracy: expected 200ms sleep, tolerance window in ms */
+#define TIMER_EXPECTED_MS   200
+#define TIMER_TOLERANCE_LO  190
+#define TIMER_TOLERANCE_HI  250
+
+#define STRESS_THREADS        10
+#define STRESS_ITERS          10000
+#define STRESS_YIELD_INTERVAL 1000
+#define STRESS_EXPECTED       (STRESS_THREADS * STRESS_ITERS)
 static volatile uint64_t shared_counter = 0;
 static spinlock_t counter_lock = SPINLOCK_INIT;
 
@@ -29,7 +35,7 @@ static void stress_thread_fn(void) {
         spin_lock_irqsave(&counter_lock, &flags);
         shared_counter++;
         spin_unlock_irqrestore(&counter_lock, flags);
-        if (i % 1000 == 0) sched_yield();
+        if (i % STRESS_YIELD_INTERVAL == 0) sched_yield();
     }
 }
 
@@ -51,9 +57,10 @@ static void bench_ping_fn(void) {
 /* ── IPC benchmark ───────────────────────────────────────────── */
 
 static struct msg_queue bench_mq;
-#define IPC_MSGS 500
+#define IPC_MSGS          500
+#define IPC_TEST_MESSAGE  0xCAFE
 static void ipc_sender_fn(void) {
-    uint32_t msg = 0xCAFE;
+    uint32_t msg = IPC_TEST_MESSAGE;
     for (int i = 0; i < IPC_MSGS; i++) mq_send(&bench_mq, &msg, sizeof(msg));
 }
 static void ipc_receiver_fn(void) {
@@ -120,10 +127,10 @@ void run_runtime_tests(void) {
     int tt = task_create("timer-test", timer_test_fn);
     task_join((uint32_t)tt);
     uint64_t sleep_ms = (sleep_end_tick - sleep_start_tick) * 10;
-    if (sleep_ms >= 190 && sleep_ms <= 250)
-        LOG_OK("Timer PASSED: sleep(200ms) = %lu ms", sleep_ms);
+    if (sleep_ms >= TIMER_TOLERANCE_LO && sleep_ms <= TIMER_TOLERANCE_HI)
+        LOG_OK("Timer PASSED: sleep(%dms) = %lu ms", TIMER_EXPECTED_MS, sleep_ms);
     else
-        LOG_ERROR("Timer FAILED: sleep(200ms) = %lu ms", sleep_ms);
+        LOG_ERROR("Timer FAILED: sleep(%dms) = %lu ms", TIMER_EXPECTED_MS, sleep_ms);
 
     /* ══ TEST 5: Memory leak check ══════════════════════════════ */
     kprintf("\n--- [TEST 5] Memory leak check ---\n");

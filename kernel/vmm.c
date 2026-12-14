@@ -16,7 +16,6 @@
 #include "vmm.h"
 #include "pmm.h"
 #include "memory.h"
-#include "string.h"
 #include "kprintf.h"
 #include "log.h"
 #include "panic.h"
@@ -59,12 +58,12 @@ static inline void write_cr3(uint64_t cr3) {
 }
 
 /* Flush TLB for a single virtual address on ALL CPUs.
- * Primero invalida la entrada local, luego envia IPI a las demas CPUs.
- * En single-core (sin LAPIC), el broadcast es un no-op seguro. */
+ * First invalidate the local entry, then send IPI to other CPUs.
+ * On single-core (no LAPIC), the broadcast is a safe no-op. */
 static inline void vmm_flush_tlb(uint64_t virt) {
-    /* Flush local primero — esta CPU no debe usar la entrada obsoleta */
+    /* Flush local first — this CPU must not use the stale entry */
     asm volatile("invlpg (%0)" :: "r"(virt) : "memory");
-    /* Broadcast a todas las demas CPUs via IPI (no-op si single-core) */
+    /* Broadcast to all other CPUs via IPI (no-op if single-core) */
     tlb_shootdown_broadcast(virt);
 }
 
@@ -202,7 +201,7 @@ void vmm_unmap_page(uint64_t virt) {
     }
     if (pd[PD_INDEX(virt)] & PTE_HUGE) {
         spin_unlock_irqrestore(&vmm_lock, irq_flags);
-        return;  /* No se puede desmapear parte de una pagina 2MB */
+        return;  /* Cannot unmap part of a 2MB huge page */
     }
 
     uint64_t *pt = (uint64_t *)PHYS2VIRT(pte_to_phys(pd[PD_INDEX(virt)]));
@@ -230,25 +229,25 @@ uint64_t vmm_virt_to_phys(uint64_t virt) {
     uint64_t *pdpt = (uint64_t *)PHYS2VIRT(pte_to_phys(pml4[PML4_INDEX(virt)]));
     if (!(pdpt[PDPT_INDEX(virt)] & PTE_PRESENT)) goto out;
 
-    /* Pagina enorme 1GB (improbable pero posible) */
+    /* 1GB huge page (unlikely but possible) */
     if (pdpt[PDPT_INDEX(virt)] & PTE_HUGE) {
-        result = (pdpt[PDPT_INDEX(virt)] & PTE_ADDR_MASK) | (virt & 0x3FFFFFFF);
+        result = (pdpt[PDPT_INDEX(virt)] & PTE_ADDR_MASK) | (virt & PAGE_OFFSET_1GB);
         goto out;
     }
 
     uint64_t *pd = (uint64_t *)PHYS2VIRT(pte_to_phys(pdpt[PDPT_INDEX(virt)]));
     if (!(pd[PD_INDEX(virt)] & PTE_PRESENT)) goto out;
 
-    /* Pagina enorme 2MB */
+    /* 2MB huge page */
     if (pd[PD_INDEX(virt)] & PTE_HUGE) {
-        result = (pd[PD_INDEX(virt)] & PTE_ADDR_MASK) | (virt & 0x1FFFFF);
+        result = (pd[PD_INDEX(virt)] & PTE_ADDR_MASK) | (virt & PAGE_OFFSET_2MB);
         goto out;
     }
 
     uint64_t *pt = (uint64_t *)PHYS2VIRT(pte_to_phys(pd[PD_INDEX(virt)]));
     if (!(pt[PT_INDEX(virt)] & PTE_PRESENT)) goto out;
 
-    result = (pt[PT_INDEX(virt)] & PTE_ADDR_MASK) | (virt & 0xFFF);
+    result = (pt[PT_INDEX(virt)] & PTE_ADDR_MASK) | (virt & PAGE_OFFSET_4KB);
 
 out:
     spin_unlock_irqrestore(&vmm_lock, irq_flags);
@@ -266,9 +265,9 @@ void vmm_map_range(uint64_t virt, uint64_t phys, uint64_t size, uint64_t flags) 
 /* ── Bulk: Map a range using 2MB huge pages ───────────────────── */
 
 void vmm_map_range_huge(uint64_t virt, uint64_t phys, uint64_t size, uint64_t flags) {
-    KASSERT((virt & 0x1FFFFF) == 0);  /* Debe ser alineado a 2MB */
-    KASSERT((phys & 0x1FFFFF) == 0);
-    KASSERT((size & 0x1FFFFF) == 0);
+    KASSERT((virt & PAGE_OFFSET_2MB) == 0);  /* Must be 2MB-aligned */
+    KASSERT((phys & PAGE_OFFSET_2MB) == 0);
+    KASSERT((size & PAGE_OFFSET_2MB) == 0);
 
     uint64_t irq_flags;
     spin_lock_irqsave(&vmm_lock, &irq_flags);
@@ -277,7 +276,7 @@ void vmm_map_range_huge(uint64_t virt, uint64_t phys, uint64_t size, uint64_t fl
         uint64_t v = virt + off;
         uint64_t p = phys + off;
 
-        /* Walk PML4 -> PDPT -> PD, creando tablas si es necesario */
+        /* Walk PML4 -> PDPT -> PD, creating tables as needed */
         uint64_t *pml4e = get_or_create_entry(pml4_phys, PML4_INDEX(v), true);
         KASSERT(pml4e != NULL);
 
@@ -288,7 +287,7 @@ void vmm_map_range_huge(uint64_t virt, uint64_t phys, uint64_t size, uint64_t fl
         uint64_t pd_phys = pte_to_phys(*pdpte);
         uint64_t *pd = (uint64_t *)PHYS2VIRT(pd_phys);
 
-        /* Escribir entrada de pagina enorme 2MB directamente en PD */
+        /* Write 2MB huge page entry directly into PD */
         pd[PD_INDEX(v)] = p | flags | PTE_HUGE;
     }
 
@@ -563,22 +562,22 @@ void vmm_dump_tables(void) {
     uint64_t *pml4 = (uint64_t *)PHYS2VIRT(pml4_phys);
     uint32_t mapped_4k = 0, mapped_2m = 0;
 
-    for (int i = 0; i < 512; i++) {
+    for (int i = 0; i < PAGE_TABLE_ENTRIES; i++) {
         if (!(pml4[i] & PTE_PRESENT)) continue;
         uint64_t *pdpt = (uint64_t *)PHYS2VIRT(pte_to_phys(pml4[i]));
 
-        for (int j = 0; j < 512; j++) {
+        for (int j = 0; j < PAGE_TABLE_ENTRIES; j++) {
             if (!(pdpt[j] & PTE_PRESENT)) continue;
             if (pdpt[j] & PTE_HUGE) continue;  /* 1GB page */
 
             uint64_t *pd = (uint64_t *)PHYS2VIRT(pte_to_phys(pdpt[j]));
-            for (int k = 0; k < 512; k++) {
+            for (int k = 0; k < PAGE_TABLE_ENTRIES; k++) {
                 if (!(pd[k] & PTE_PRESENT)) continue;
                 if (pd[k] & PTE_HUGE) {
                     mapped_2m++;
                 } else {
                     uint64_t *pt = (uint64_t *)PHYS2VIRT(pte_to_phys(pd[k]));
-                    for (int l = 0; l < 512; l++) {
+                    for (int l = 0; l < PAGE_TABLE_ENTRIES; l++) {
                         if (pt[l] & PTE_PRESENT) mapped_4k++;
                     }
                 }
@@ -604,16 +603,16 @@ uint32_t vmm_audit_wx(void) {
     uint32_t violations = 0;
     uint64_t *pml4 = (uint64_t *)PHYS2VIRT(pml4_phys);
 
-    for (int i = 0; i < 512; i++) {
+    for (int i = 0; i < PAGE_TABLE_ENTRIES; i++) {
         if (!(pml4[i] & PTE_PRESENT)) continue;
         uint64_t *pdpt = (uint64_t *)PHYS2VIRT(pte_to_phys(pml4[i]));
 
-        for (int j = 0; j < 512; j++) {
+        for (int j = 0; j < PAGE_TABLE_ENTRIES; j++) {
             if (!(pdpt[j] & PTE_PRESENT)) continue;
             if (pdpt[j] & PTE_HUGE) continue;
 
             uint64_t *pd = (uint64_t *)PHYS2VIRT(pte_to_phys(pdpt[j]));
-            for (int k = 0; k < 512; k++) {
+            for (int k = 0; k < PAGE_TABLE_ENTRIES; k++) {
                 if (!(pd[k] & PTE_PRESENT)) continue;
                 if (pd[k] & PTE_HUGE) {
                     /* 2MB page: check W^X */
@@ -624,7 +623,7 @@ uint32_t vmm_audit_wx(void) {
                 }
 
                 uint64_t *pt = (uint64_t *)PHYS2VIRT(pte_to_phys(pd[k]));
-                for (int l = 0; l < 512; l++) {
+                for (int l = 0; l < PAGE_TABLE_ENTRIES; l++) {
                     if (!(pt[l] & PTE_PRESENT)) continue;
                     /* W^X: both Writable AND Executable = violation */
                     if ((pt[l] & PTE_WRITE) && !(pt[l] & PTE_NX)) {

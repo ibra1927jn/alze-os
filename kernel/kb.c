@@ -37,12 +37,22 @@ static const char sc_upper[128] = {
     0,   0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 0, 0
 };
 
+/* PS/2 keyboard controller ports */
+#define KB_DATA_PORT   0x60  /* Read scancode / write command data */
+#define KB_STATUS_PORT 0x64  /* Read status / write command */
+#define KB_STATUS_OBF  0x01  /* Output Buffer Full bit in status register */
+
 /* Modifier scancodes */
 #define SC_LSHIFT_PRESS   0x2A
 #define SC_RSHIFT_PRESS   0x36
 #define SC_LSHIFT_RELEASE 0xAA
 #define SC_RSHIFT_RELEASE 0xB6
 #define SC_CAPSLOCK       0x3A
+
+/* Scancode filtering masks */
+#define SC_RELEASE_BIT    0x80  /* Bit 7: key release flag       */
+#define SC_EXTENDED_E0    0xE0  /* Extended scancode prefix (E0) */
+#define SC_EXTENDED_E1    0xE1  /* Extended scancode prefix (E1) */
 
 /* Modifier state */
 static uint8_t shift_held = 0;
@@ -67,15 +77,15 @@ static void kb_buf_push(char c) {
 
 void kb_init(void) {
     /* Flush any pending scancodes */
-    while (inb(0x64) & 0x01) {
-        inb(0x60);
+    while (inb(KB_STATUS_PORT) & KB_STATUS_OBF) {
+        inb(KB_DATA_PORT);
     }
     pic_unmask(IRQ_KEYBOARD);
     LOG_OK("Keyboard initialized (PS/2, Set 1, Shift+CapsLock)");
 }
 
 void kb_irq_handler(void) {
-    uint8_t scancode = inb(0x60);
+    uint8_t scancode = inb(KB_DATA_PORT);
 
     /* Handle modifier keys */
     if (scancode == SC_LSHIFT_PRESS || scancode == SC_RSHIFT_PRESS) {
@@ -92,8 +102,8 @@ void kb_irq_handler(void) {
     }
 
     /* Ignore other key releases and extended scancodes */
-    if (scancode & 0x80) return;
-    if (scancode == 0xE0 || scancode == 0xE1) return;
+    if (scancode & SC_RELEASE_BIT) return;
+    if (scancode == SC_EXTENDED_E0 || scancode == SC_EXTENDED_E1) return;
 
     /* Determine if we should use uppercase */
     int use_upper = shift_held ^ caps_on;
