@@ -19,6 +19,9 @@
 #include "errno.h"
 #include "vfs.h"
 
+#include <stdint.h>
+#include <stdbool.h>
+
 /* Include limine protocol for module request */
 #include "limine.h"
 
@@ -31,6 +34,12 @@ static volatile struct limine_module_request module_request = {
 };
 
 /* ── Global state ──────────────────────────────────────────────── */
+
+struct ramdisk {
+    void     *base;   /* Virtual address of the loaded module */
+    uint64_t  size;   /* Size in bytes */
+    bool      loaded; /* true if a module was found and loaded */
+};
 
 static struct ramdisk rd = {
     .base   = 0,
@@ -99,25 +108,4 @@ void ramdisk_init(void) {
     } else {
         LOG_INFO("ramdisk: module is not ext2 (or corrupt), skipping fs mount");
     }
-}
-
-/* ── Accessors ──────────────────────────────────────────────────── */
-
-void *ramdisk_get_base(void) {
-    return rd.loaded ? rd.base : 0;
-}
-
-uint64_t ramdisk_get_size(void) {
-    return rd.loaded ? rd.size : 0;
-}
-
-int64_t ramdisk_read(uint64_t offset, void *buf, uint64_t count) {
-    if (!rd.loaded) return -EIO;
-    if (!buf) return -EINVAL;
-    if (offset >= rd.size) return 0;
-    if (count > rd.size - offset) {
-        count = rd.size - offset;
-    }
-    memcpy(buf, (uint8_t *)rd.base + offset, count);
-    return (int64_t)count;
 }
