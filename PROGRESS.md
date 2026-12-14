@@ -1,7 +1,41 @@
 # PROGRESS.md — Project Status
 
 ## In progress
-- [2026-03-30] | Heartbeat maintenance: pass 17 cleanup | 100%
+- [2026-04-06] | Heartbeat maintenance: pass 23 cleanup & deduplication | 100%
+
+## Session 2026-04-06 (heartbeat pass 23)
+- refactor(kernel): remove unused compiler.h includes from vfs, vma, workqueue_def | b9f4658
+- refactor(pic): extract pic_modify_mask to deduplicate unmask/mask logic | 5adb9f6
+- Build: clean (0 errors, 0 warnings), Tests: 29/29 passing (unchanged)
+
+## Session 2026-04-06 (heartbeat pass 22)
+- refactor(kprintf): extract kprintf_dispatch to reduce kprintf from 102 to 55 lines | 41c3ca8
+- refactor(vmm): extract vmm_find_max_phys from vmm_init (98 → 72 lines) | 40b84da
+- refactor(cpu): deduplicate rdtsc() into shared cpu.h header | 57293ad
+- refactor(cpu): deduplicate cpuid_leaf() into shared cpu.h header | 44faf36
+- Build: clean (0 errors, 0 warnings), Tests: 29/29 passing (unchanged)
+
+## Session 2026-04-06 (heartbeat pass 21)
+- refactor(main): extract init_early_hw, init_memory, init_devices from _start (121 → 18 lines) | d9f7a48
+- refactor(xhci): extract xhci_wait_bits helper to deduplicate 3 timeout loops | e0654b3
+- refactor(ext2): move inline #defines to ext2.h for reusability | eb86510
+- refactor(mutex): extract mutex_set_owner to deduplicate lock/trylock acquire path | 43155f3
+- Build: clean (0 errors, 0 warnings), Tests: 29/29 passing (unchanged)
+
+## Session 2026-04-06 (heartbeat pass 20)
+- refactor(kmalloc): extract kfree_large helper from kfree (99 → 75 lines) | a0698b9
+- refactor(vmm): extract vmm_walk_all_entries to deduplicate page-table traversal in vmm_dump_tables/vmm_audit_wx | 762f1b2
+- Build: clean (0 errors, 0 warnings), Tests: 29/29 passing (unchanged)
+
+## Session 2026-04-06 (heartbeat pass 19)
+- refactor(kernel): replace magic 10 (PIT tick period) with TIMER_TICK_MS in sched.c, main.c, runtime_tests.c | 8902699
+- refactor(main): derive PIT frequency from TIMER_TICK_MS instead of hardcoding 100 | 3a6c1c4
+- Build: clean (unchanged), Tests: 29/29 passing (unchanged)
+
+## Session 2026-04-06 (heartbeat pass 18)
+- refactor(pci): extract common bus scan loop into pci_scan callback helper (150 → 130 lines) | c927f79
+- refactor(lapic): replace magic 100 with (1000 / CALIBRATION_MS) in timer calibration | 657ed03
+- Build: clean (unchanged), Tests: 29/29 passing (unchanged)
 
 ## Session 2026-03-30 (heartbeat pass 17)
 - refactor(main): translate last 3 Spanish comments to English in main.c | 3b5f780

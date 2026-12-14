@@ -6,11 +6,13 @@
  */
 
 #include <stdint.h>
+#include "cpu.h"
 #include "sched.h"
 #include "task.h"
 #include "spinlock.h"
 #include "msgqueue.h"
 #include "pic.h"
+#include "ktimer.h"
 #include "pmm.h"
 #include "kprintf.h"
 #include "log.h"
@@ -37,14 +39,6 @@ static void stress_thread_fn(void) {
         spin_unlock_irqrestore(&counter_lock, flags);
         if (i % STRESS_YIELD_INTERVAL == 0) sched_yield();
     }
-}
-
-/* ── RDTSC ───────────────────────────────────────────────────── */
-
-static inline uint64_t rdtsc(void) {
-    uint32_t lo, hi;
-    asm volatile("rdtsc" : "=a"(lo), "=d"(hi));
-    return ((uint64_t)hi << 32) | lo;
 }
 
 /* ── Context switch benchmark ────────────────────────────────── */
@@ -126,7 +120,7 @@ void run_runtime_tests(void) {
     kprintf("\n--- [TEST 4] Timer accuracy ---\n");
     int tt = task_create("timer-test", timer_test_fn);
     task_join((uint32_t)tt);
-    uint64_t sleep_ms = (sleep_end_tick - sleep_start_tick) * 10;
+    uint64_t sleep_ms = (sleep_end_tick - sleep_start_tick) * TIMER_TICK_MS;
     if (sleep_ms >= TIMER_TOLERANCE_LO && sleep_ms <= TIMER_TOLERANCE_HI)
         LOG_OK("Timer PASSED: sleep(%dms) = %lu ms", TIMER_EXPECTED_MS, sleep_ms);
     else
